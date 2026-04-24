@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard · Reconocimientos</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0e0f11;
+    --bg2: #15171a;
+    --bg3: #1c1f23;
+    --border: #2a2d32;
+    --border2: #333740;
+    --text: #e8eaed;
+    --text2: #8b9099;
+    --text3: #555c66;
+    --accent: #c8f060;
+    --accent2: #8ec8f0;
+    --danger: #f06060;
+    --warn: #f0b860;
+    --success: #60d0a0;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── UPLOAD SCREEN ── */
+  #upload-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 2rem;
+    background: radial-gradient(ellipse at 50% 40%, #1a2a18 0%, var(--bg) 65%);
+  }
+  .upload-logo {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: .7;
+  }
+  .upload-title {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  .upload-title span { color: var(--accent); }
+  .upload-sub {
+    color: var(--text2);
+    font-size: 15px;
+    text-align: center;
+    max-width: 440px;
+  }
+  .drop-zone {
+    width: 100%;
+    max-width: 480px;
+    border: 1.5px dashed var(--border2);
+    border-radius: 16px;
+    padding: 48px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--bg2);
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(200,240,96,.04);
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    width: 52px; height: 52px;
+    background: rgba(200,240,96,.1);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  .drop-label {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--text);
+    text-align: center;
+  }
+  .drop-hint {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: var(--font-mono);
+  }
+  .upload-note {
+    font-size: 12px;
+    color: var(--text3);
+    text-align: center;
+  }
+  .upload-note strong { color: var(--text2); }
+
+  /* ── DASHBOARD ── */
+  #dashboard { display: none; }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    position: sticky; top: 0; z-index: 50;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .top-logo {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--accent);
+    white-space: nowrap;
+    letter-spacing: .02em;
+  }
+  .top-logo span { color: var(--text2); font-weight: 400; }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+  .filename-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text3);
+    background: var(--bg3);
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+  .btn-reload {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: var(--text2);
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-reload:hover { background: var(--border); color: var(--text); }
+
+  /* ── FILTERS ── */
+  .filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 24px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 130px;
+  }
+  .filter-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  select {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    outline: none;
+    min-width: 140px;
+    transition: border-color .15s;
+  }
+  select:focus { border-color: var(--accent); }
+  .btn-clear {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: var(--danger);
+    background: transparent;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-sm);
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all .15s;
+    align-self: flex-end;
+    opacity: .7;
+  }
+  .btn-clear:hover { opacity: 1; background: rgba(240,96,96,.1); }
+  #record-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    align-self: flex-end;
+    margin-left: auto;
+    padding-bottom: 6px;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .kpi-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  .kpi-value {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--kpi-color, var(--accent));
+    line-height: 1;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text2);
+    font-family: var(--font-mono);
+  }
+
+  /* ── SECTION TITLE ── */
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .section-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    background: var(--bg3);
+    padding: 2px 8px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  /* ── TWO COL ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── TABLES ── */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table thead th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .data-table thead th.num { text-align: right; }
+  .data-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background .1s;
+  }
+  .data-table tbody tr:last-child { border-bottom: none; }
+  .data-table tbody tr:hover { background: var(--bg3); }
+  .data-table tbody td {
+    padding: 9px 10px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .data-table tbody td.num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .data-table tbody td.name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    width: 22px;
+    display: inline-block;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .pill-green { background: rgba(96,208,160,.12); color: var(--success); }
+  .pill-red   { background: rgba(240,96,96,.12);  color: var(--danger); }
+  .pill-warn  { background: rgba(240,184,96,.12); color: var(--warn); }
+  .pill-blue  { background: rgba(142,200,240,.12);color: var(--accent2); }
+
+  /* BAR in table */
+  .bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .bar-track { flex: 1; height: 5px; background: var(--bg3); border-radius: 4px; min-width: 60px; }
+  .bar-fill-a { height: 100%; border-radius: 4px; background: var(--success); transition: width .4s ease; }
+  .bar-fill-d { height: 100%; border-radius: 4px; background: var(--danger); transition: width .4s ease; }
+
+  /* ── TABLE SCROLL ── */
+  .table-scroll { overflow-y: auto; max-height: 360px; }
+  .table-scroll::-webkit-scrollbar { width: 5px; }
+  .table-scroll::-webkit-scrollbar-track { background: transparent; }
+  .table-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* ── CHART WRAP ── */
+  .chart-wrap { position: relative; height: 260px; }
+
+  /* ── LOADING ── */
+  #loading {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px; z-index: 999;
+    display: none;
+  }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2.5px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-family: var(--font-mono); font-size: 12px; color: var(--text2); }
+
+  /* empty state */
+  .empty { text-align: center; padding: 40px; color: var(--text3); font-family: var(--font-mono); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">Procesando archivo…</div>
+</div>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="upload-logo">Gestión de Talento</div>
+  <div class="upload-title">Dashboard de<br><span>Reconocimientos</span></div>
+  <div class="upload-sub">Carga tu archivo Excel con la data de premiados para visualizar el análisis completo.</div>
+  <div class="drop-zone" id="drop-zone">
+    <input type="file" id="file-input" accept=".xlsx,.xls">
+    <div class="drop-icon">📊</div>
+    <div class="drop-label">Arrastra tu archivo aquí<br>o haz clic para seleccionar</div>
+    <div class="drop-hint">.xlsx / .xls</div>
+  </div>
+  <div class="upload-note">
+    El archivo debe tener una hoja llamada <strong>DATA</strong> con columnas:<br>
+    DNI, ESTADO, TIPO DE RECONOCIMIENTO, PERMANENCIA, UNIDAD, COORDINADOR, REGIÓN, PLANILLA, AÑO RECONOCIMIENTO
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="top-bar">
+    <div class="top-logo">Reconocimientos <span>/ Impact Dashboard</span></div>
+    <div class="top-right">
+      <div class="filename-tag" id="fname-tag">—</div>
+      <button class="btn-reload" onclick="resetDashboard()">↑ Cargar otro archivo</button>
+    </div>
+  </div>
+
+  <div class="filters-bar">
+    <div class="filter-group">
+      <div class="filter-label">Año</div>
+      <select id="f-year"><option value="">Todos</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Planilla</div>
+      <select id="f-planilla"><option value="">Todas</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Región</div>
+      <select id="f-region"><option value="">Todas</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Unidad</div>
+      <select id="f-unidad"><option value="">Todas</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Coordinador</div>
+      <select id="f-coord"><option value="">Todos</option></select>
+    </div>
+    <button class="btn-clear" onclick="clearFilters()">✕ Limpiar</button>
+    <div id="record-count"></div>
+  </div>
+
+  <div class="main">
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <!-- Tipo reconocimiento + Permanencia -->
+    <div class="two-col">
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Tipo de Reconocimiento</div>
+          <div class="section-badge" id="badge-tipo">0 registros</div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="table-tipo">
+            <thead><tr>
+              <th>Tipo</th>
+              <th class="num">Activos</th>
+              <th class="num">Cesados</th>
+              <th class="num">Total</th>
+              <th>Retención</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Eficacia por Permanencia</div>
+          <div class="section-badge" id="badge-perm">0 registros</div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="perm-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ranking unidades + Ranking coordinadores -->
+    <div class="two-col">
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Ranking Unidades</div>
+          <div class="section-badge" id="badge-unidad">0 unidades</div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="table-unidad">
+            <thead><tr>
+              <th>#</th>
+              <th>Unidad</th>
+              <th class="num">Act.</th>
+              <th class="num">Ces.</th>
+              <th class="num">Total</th>
+              <th>% Act.</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Ranking Coordinadores</div>
+          <div class="section-badge" id="badge-coord">0 coordinadores</div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="table-coord">
+            <thead><tr>
+              <th>#</th>
+              <th>Coordinador</th>
+              <th class="num">Act.</th>
+              <th class="num">Ces.</th>
+              <th class="num">Total</th>
+              <th>% Act.</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /dashboard -->
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let rawData = [];
+let permChart = null;
+
+// ─── Upload handling ──────────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+function processFile(file) {
+  showLoading(true);
+  document.getElementById('fname-tag').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+      const sheetName = wb.SheetNames.find(s => s.trim().toUpperCase() === 'DATA') || wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      rawData = normalizeData(rawData);
+      buildFilters();
+      renderAll();
+      document.getElementById('upload-screen').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+    } catch(err) {
+      alert('Error procesando el archivo: ' + err.message);
+    }
+    showLoading(false);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function normalizeData(data) {
+  return data.map(r => {
+    const row = {};
+    Object.keys(r).forEach(k => {
+      const key = k.trim().toUpperCase().replace(/\s+/g,' ');
+      const val = typeof r[k] === 'string' ? r[k].trim() : r[k];
+      row[key] = val;
+    });
+    // Normalize ESTADO (might be "ESTADO " with trailing space)
+    const estadoKey = Object.keys(row).find(k => k.startsWith('ESTADO'));
+    row['_ESTADO'] = estadoKey ? (row[estadoKey] || '').toString().trim().toUpperCase() : '';
+    row['_REGION'] = (row['REGIÓN'] || row['REGION'] || '').toString().trim().toUpperCase();
+    row['_PLANILLA'] = (row['PLANILLA'] || '').toString().trim()
+      .replace(/PREVENCI[ÓO]N PROVINCIA - A/i, 'PREVENCIÓN PROVINCIA')
+      .replace(/PREVENCI[ÓO]N PROVINCIA$/i, 'PREVENCIÓN PROVINCIA')
+      .replace(/PREVENCION PROVINCIA/i, 'PREVENCIÓN PROVINCIA')
+      .replace(/PREVENCION LIMA/i, 'PREVENCIÓN LIMA')
+      .trim();
+    row['_TIPO'] = (row['TIPO DE RECONOCIMIENTO'] || '').toString().trim().toUpperCase();
+    row['_PERM'] = (row['PERMANENCIA'] || '').toString().trim().toUpperCase();
+    row['_UNIDAD'] = (row['UNIDAD'] || '').toString().trim().replace(/\t/g,'');
+    row['_COORD'] = (row['COORDINADOR'] || '').toString().trim().toUpperCase();
+    row['_DNI'] = (row['DNI'] || '').toString().trim();
+    row['_AÑO'] = (row['AÑO RECONOCIMIENTO'] || '').toString().trim();
+    row['_DIAS'] = parseFloat(row['TIEMPO TRANSCURRIDO (DÍAS)']) || 0;
+    return row;
+  });
+}
+
+// ─── Dedup by DNI (global, for KPIs) ─────────────────────────────────────────
+// For global KPIs a person is counted once. If they appear as ACTIVO and CESADO
+// (in different records), CESADO wins so churn is visible.
+function dedupByDNI(rows) {
+  const map = new Map();
+  rows.forEach(r => {
+    const dni = r['_DNI'];
+    if (!dni) return;
+    if (!map.has(dni)) { map.set(dni, r); return; }
+    const existing = map.get(dni);
+    if (r['_ESTADO'] === 'CESADO' && existing['_ESTADO'] !== 'CESADO') map.set(dni, r);
+  });
+  return Array.from(map.values());
+}
+
+// ─── Dedup by DNI within each TIPO ────────────────────────────────────────────
+// A person can receive multiple TIPOS of recognition (e.g. VALORES + COL. MES).
+// Within each TIPO they should be counted once. If a DNI appears ACTIVO and CESADO
+// for the same TIPO, CESADO wins.
+function buildTipoMap(rows) {
+  // map: TIPO -> Map<DNI, row>
+  const tipoMap = {};
+  rows.forEach(r => {
+    const t = r['_TIPO'] || 'SIN TIPO';
+    const dni = r['_DNI'];
+    if (!tipoMap[t]) tipoMap[t] = new Map();
+    const inner = tipoMap[t];
+    if (!inner.has(dni)) { inner.set(dni, r); return; }
+    const existing = inner.get(dni);
+    if (r['_ESTADO'] === 'CESADO' && existing['_ESTADO'] !== 'CESADO') inner.set(dni, r);
+  });
+  return tipoMap;
+}
+
+// ─── Filters ─────────────────────────────────────────────────────────────────
+function buildFilters() {
+  populateSelect('f-year',    [...new Set(rawData.map(r=>r['_AÑO']).filter(Boolean))].sort());
+  populateSelect('f-planilla',[...new Set(rawData.map(r=>r['_PLANILLA']).filter(Boolean))].sort());
+  populateSelect('f-region',  [...new Set(rawData.map(r=>r['_REGION']).filter(Boolean))].sort());
+  populateSelect('f-unidad',  [...new Set(rawData.map(r=>r['_UNIDAD']).filter(Boolean))].sort());
+  populateSelect('f-coord',   [...new Set(rawData.map(r=>r['_COORD']).filter(Boolean))].sort());
+  ['f-year','f-planilla','f-region','f-unidad','f-coord'].forEach(id => {
+    document.getElementById(id).addEventListener('change', renderAll);
+  });
+}
+
+function populateSelect(id, values) {
+  const sel = document.getElementById(id);
+  const current = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  values.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+  if (values.includes(current)) sel.value = current;
+}
+
+function getFiltered() {
+  const year    = document.getElementById('f-year').value;
+  const plan    = document.getElementById('f-planilla').value;
+  const region  = document.getElementById('f-region').value;
+  const unidad  = document.getElementById('f-unidad').value;
+  const coord   = document.getElementById('f-coord').value;
+  return rawData.filter(r =>
+    (!year   || r['_AÑO']      === year)   &&
+    (!plan   || r['_PLANILLA'] === plan)   &&
+    (!region || r['_REGION']   === region) &&
+    (!unidad || r['_UNIDAD']   === unidad) &&
+    (!coord  || r['_COORD']    === coord)
+  );
+}
+
+function clearFilters() {
+  ['f-year','f-planilla','f-region','f-unidad','f-coord'].forEach(id => document.getElementById(id).value = '');
+  renderAll();
+}
+
+// ─── Main render ─────────────────────────────────────────────────────────────
+function renderAll() {
+  const filtered = getFiltered();
+  const dedup = dedupByDNI(filtered);
+  document.getElementById('record-count').textContent = `${dedup.length} personas únicas · ${filtered.length} registros`;
+  renderKPIs(dedup);
+  renderTipoTable(dedup, filtered);
+  renderPermChart(dedup);
+  renderUnidadTable(dedup);
+  renderCoordTable(dedup);
+}
+
+// ─── KPIs ────────────────────────────────────────────────────────────────────
+function renderKPIs(dedup) {
+  const total = dedup.length;
+  const activos = dedup.filter(r => r['_ESTADO'] === 'ACTIVO').length;
+  const cesados = dedup.filter(r => r['_ESTADO'] === 'CESADO').length;
+  const pctActivo = total ? (activos/total*100).toFixed(1) : 0;
+  const pctCesado = total ? (cesados/total*100).toFixed(1) : 0;
+  const diasCesados = dedup.filter(r => r['_ESTADO']==='CESADO' && r['_DIAS']>0).map(r=>r['_DIAS']);
+  const mediana = diasCesados.length ? median(diasCesados).toFixed(0) : '—';
+  const lima = dedup.filter(r => r['_REGION']==='LIMA');
+  const prov = dedup.filter(r => r['_REGION']==='PROVINCIA');
+  const pctLima = lima.length ? (lima.filter(r=>r['_ESTADO']==='ACTIVO').length/lima.length*100).toFixed(1) : '—';
+  const pctProv = prov.length ? (prov.filter(r=>r['_ESTADO']==='ACTIVO').length/prov.length*100).toFixed(1) : '—';
+  const coords = new Set(dedup.map(r=>r['_COORD'])).size;
+  const units  = new Set(dedup.map(r=>r['_UNIDAD'])).size;
+
+  const kpis = [
+    { label:'Total premiados', value: total, sub:'personas únicas', color:'var(--accent)' },
+    { label:'Retención global', value: pctActivo+'%', sub:`${activos} activos`, color:'var(--success)' },
+    { label:'Rotación global', value: pctCesado+'%', sub:`${cesados} cesados`, color:'var(--danger)' },
+    { label:'Mediana días al cese', value: mediana, sub:'días después del premio', color:'var(--warn)' },
+    { label:'Retención Lima', value: pctLima+'%', sub:`${lima.length} premiados`, color:'var(--accent2)' },
+    { label:'Retención Provincia', value: pctProv+'%', sub:`${prov.length} premiados`, color:'var(--accent2)' },
+    { label:'Coordinadores', value: coords, sub:'distintos', color:'var(--text2)' },
+    { label:'Unidades', value: units, sub:'cubiertas', color:'var(--text2)' },
+  ];
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = kpis.map(k => `
+    <div class="kpi-card" style="--kpi-color:${k.color}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+// ─── Tipo table ───────────────────────────────────────────────────────────────
+// Uses ALL filtered rows (not globally-deduped) and deduplicates per TIPO,
+// so a person who received two different recognition types is counted in each.
+function renderTipoTable(dedup, allFiltered) {
+  const tipoMap = buildTipoMap(allFiltered);
+  const map = {};
+  Object.entries(tipoMap).forEach(([t, inner]) => {
+    map[t] = { a: 0, c: 0 };
+    inner.forEach(r => {
+      if (r['_ESTADO'] === 'ACTIVO') map[t].a++;
+      else map[t].c++;
+    });
+  });
+  const rows = Object.entries(map).map(([t,v]) => ({t, a:v.a, c:v.c, total:v.a+v.c, pct:v.a+v.c?+(v.a/(v.a+v.c)*100).toFixed(1):0}));
+  rows.sort((a,b) => b.total - a.total);
+  document.getElementById('badge-tipo').textContent = `${rows.length} tipos`;
+  const tbody = document.querySelector('#table-tipo tbody');
+  tbody.innerHTML = rows.length ? rows.map(r => {
+    const pill = r.pct >= 85 ? 'pill-green' : r.pct >= 70 ? 'pill-blue' : r.pct >= 55 ? 'pill-warn' : 'pill-red';
+    const tipLabel = r.t.replace('RECONOCIMIENTO ','').replace('COLABORADOR DEL','COL.').replace(' AÑOS DE SERVICIO','AÑOS SERV.');
+    return `<tr>
+      <td class="name" title="${r.t}">${tipLabel}</td>
+      <td class="num"><span class="pill pill-green">${r.a}</span></td>
+      <td class="num"><span class="pill pill-red">${r.c}</span></td>
+      <td class="num">${r.total}</td>
+      <td>
+        <div class="bar-wrap">
+          <div class="bar-track"><div class="bar-fill-a" style="width:${r.pct}%"></div></div>
+          <span class="pill ${pill}" style="min-width:46px;text-align:center">${r.pct}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty">Sin datos</td></tr>';
+}
+
+// ─── Permanencia chart ────────────────────────────────────────────────────────
+const PERM_ORDER = ['15 DIAS','30 DIAS','DE 1 A 3 MESES','DE 3 A 6 MESES','DE 6 MESES A 1 AÑO','MAS DE 1 AÑO'];
+const PERM_LABELS = ['15 días','30 días','1–3 meses','3–6 meses','6m–1 año','+1 año'];
+
+function renderPermChart(dedup) {
+  const map = {};
+  PERM_ORDER.forEach(p => map[p] = {a:0,c:0});
+  dedup.forEach(r => {
+    const p = r['_PERM'];
+    if (!map[p]) map[p] = {a:0,c:0};
+    if (r['_ESTADO']==='ACTIVO') map[p].a++;
+    else map[p].c++;
+  });
+  const actData = PERM_ORDER.map(p => map[p]?.a || 0);
+  const cesData = PERM_ORDER.map(p => map[p]?.c || 0);
+  document.getElementById('badge-perm').textContent = `${dedup.length} personas`;
+
+  if (permChart) permChart.destroy();
+  const ctx = document.getElementById('perm-chart').getContext('2d');
+  permChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: PERM_LABELS,
+      datasets: [
+        { label: 'Activos', data: actData, backgroundColor: 'rgba(96,208,160,.75)', borderRadius: 4, borderSkipped: false },
+        { label: 'Cesados', data: cesData, backgroundColor: 'rgba(240,96,96,.65)', borderRadius: 4, borderSkipped: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, labels: { color: '#8b9099', font: { size: 11, family: 'DM Mono' }, boxWidth: 10, padding: 14 } },
+        tooltip: { callbacks: {
+          label: (c) => {
+            const tot = actData[c.dataIndex] + cesData[c.dataIndex];
+            const pct = tot ? (c.parsed.y/tot*100).toFixed(1) : 0;
+            return ` ${c.dataset.label}: ${c.parsed.y} (${pct}%)`;
+          }
+        }}
+      },
+      scales: {
+        x: { stacked: true, ticks: { color: '#555c66', font: { size: 10 } }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: '#555c66', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.05)' } }
+      }
+    }
+  });
+}
+
+// ─── Unidad table ─────────────────────────────────────────────────────────────
+function renderUnidadTable(dedup) {
+  const map = {};
+  dedup.forEach(r => {
+    const u = r['_UNIDAD'] || 'SIN UNIDAD';
+    if (!map[u]) map[u] = {a:0,c:0};
+    if (r['_ESTADO']==='ACTIVO') map[u].a++;
+    else map[u].c++;
+  });
+  const rows = Object.entries(map).map(([u,v]) => ({u, a:v.a, c:v.c, total:v.a+v.c, pct:v.a+v.c?+(v.a/(v.a+v.c)*100).toFixed(1):0}));
+  rows.sort((a,b) => b.total - a.total);
+  document.getElementById('badge-unidad').textContent = `${rows.length} unidades`;
+  const tbody = document.querySelector('#table-unidad tbody');
+  tbody.innerHTML = rows.length ? rows.map((r,i) => {
+    const pill = r.pct >= 85 ? 'pill-green' : r.pct >= 70 ? 'pill-blue' : r.pct >= 55 ? 'pill-warn' : 'pill-red';
+    return `<tr>
+      <td><span class="rank-num">${i+1}</span></td>
+      <td class="name" title="${r.u}">${r.u}</td>
+      <td class="num">${r.a}</td>
+      <td class="num">${r.c}</td>
+      <td class="num">${r.total}</td>
+      <td><span class="pill ${pill}">${r.pct}%</span></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="empty">Sin datos</td></tr>';
+}
+
+// ─── Coordinador table ────────────────────────────────────────────────────────
+function renderCoordTable(dedup) {
+  const map = {};
+  dedup.forEach(r => {
+    const c = r['_COORD'] || 'SIN COORD.';
+    if (!map[c]) map[c] = {a:0,c:0};
+    if (r['_ESTADO']==='ACTIVO') map[c].a++;
+    else map[c].c++;
+  });
+  const rows = Object.entries(map).map(([c,v]) => ({c, a:v.a, c2:v.c, total:v.a+v.c, pct:v.a+v.c?+(v.a/(v.a+v.c)*100).toFixed(1):0}));
+  rows.sort((a,b) => b.total - a.total);
+  document.getElementById('badge-coord').textContent = `${rows.length} coordinadores`;
+  const tbody = document.querySelector('#table-coord tbody');
+  tbody.innerHTML = rows.length ? rows.map((r,i) => {
+    const pill = r.pct >= 85 ? 'pill-green' : r.pct >= 70 ? 'pill-blue' : r.pct >= 55 ? 'pill-warn' : 'pill-red';
+    const name = r.c.split(' ').map(w => w.charAt(0)+w.slice(1).toLowerCase()).join(' ');
+    return `<tr>
+      <td><span class="rank-num">${i+1}</span></td>
+      <td class="name" title="${name}">${name}</td>
+      <td class="num">${r.a}</td>
+      <td class="num">${r.c2}</td>
+      <td class="num">${r.total}</td>
+      <td><span class="pill ${pill}">${r.pct}%</span></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="empty">Sin datos</td></tr>';
+}
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function median(arr) {
+  const s = [...arr].sort((a,b)=>a-b);
+  const m = Math.floor(s.length/2);
+  return s.length%2 ? s[m] : (s[m-1]+s[m])/2;
+}
+function showLoading(show) {
+  document.getElementById('loading').style.display = show ? 'flex' : 'none';
+}
+function resetDashboard() {
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('file-input').value = '';
+  rawData = [];
+}
+</script>
+</body>
+</html>
